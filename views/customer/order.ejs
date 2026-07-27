@@ -1,0 +1,98 @@
+<%- include('../partials/header') %>
+
+<div class="orders-page">
+  <h1>My Orders</h1>
+  
+  <div id="orders-container">
+    <p class="loading">Loading orders...</p>
+  </div>
+</div>
+
+<script>
+async function loadOrders() {
+  try {
+    const response = await fetch('/api/orders');
+    const orders = await response.json();
+    displayOrders(orders);
+  } catch (error) {
+    document.getElementById('orders-container').innerHTML = 
+      '<p class="error">Error loading orders</p>';
+  }
+}
+
+function displayOrders(orders) {
+  const container = document.getElementById('orders-container');
+  
+  if (orders.length === 0) {
+    container.innerHTML = `
+      <div class="empty-orders">
+        <p>You haven't placed any orders yet</p>
+        <a href="/" class="btn btn-primary">Start Shopping</a>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = orders.map(order => `
+    <div class="order-card">
+      <div class="order-header">
+        <div>
+          <h3>Order #${order._id.substring(0, 8)}</h3>
+          <p class="order-date">${new Date(order.orderDate).toLocaleDateString()}</p>
+        </div>
+        <div>
+          <span class="status-badge status-${order.status.replace(/\s+/g, '-')}">
+            ${order.status.toUpperCase()}
+          </span>
+        </div>
+      </div>
+      
+      <div class="order-items">
+        ${order.items.map(item => `
+          <div class="order-item">
+            <span>${item.name}</span>
+            <span>Qty: ${item.quantity}</span>
+            <span>₹${item.priceAtTimeOfOrder.toFixed(2)}</span>
+          </div>
+        `).join('')}
+      </div>
+      
+      <div class="order-footer">
+        <p><strong>Total: ₹${order.totalAmount.toFixed(2)}</strong></p>
+        <p class="payment-method">${order.paymentMethod}</p>
+      </div>
+      
+      <div class="order-tracking">
+        <h4>Order Tracking</h4>
+        <div class="tracking-steps">
+          <div class="step ${order.status === 'placed' || order.status === 'processing' || order.status === 'shipped' || order.status === 'out for delivery' || order.status === 'delivered' ? 'completed' : ''}">
+            <div class="step-icon">✓</div>
+            <p>Placed</p>
+          </div>
+          <div class="step ${order.status === 'processing' || order.status === 'shipped' || order.status === 'out for delivery' || order.status === 'delivered' ? 'completed' : ''}">
+            <div class="step-icon">✓</div>
+            <p>Processing</p>
+          </div>
+          <div class="step ${order.status === 'shipped' || order.status === 'out for delivery' || order.status === 'delivered' ? 'completed' : ''}">
+            <div class="step-icon">✓</div>
+            <p>Shipped</p>
+          </div>
+          <div class="step ${order.status === 'out for delivery' || order.status === 'delivered' ? 'completed' : ''}">
+            <div class="step-icon">✓</div>
+            <p>Out for Delivery</p>
+          </div>
+          <div class="step ${order.status === 'delivered' ? 'completed' : ''}">
+            <div class="step-icon">✓</div>
+            <p>Delivered</p>
+          </div>
+        </div>
+        ${order.status === 'cancelled' ? '<p class="cancelled-notice">Order Cancelled</p>' : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+loadOrders();
+</script>
+
+<%- include('../partials/footer') %>

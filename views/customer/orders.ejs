@@ -1,0 +1,239 @@
+<%- include('../partials/header') %>
+
+<div class="orders-page">
+  <h1>My Orders</h1>
+  
+  <div id="orders-container">
+    <p class="loading">Loading orders...</p>
+  </div>
+</div>
+
+<script>
+async function loadOrders() {
+  try {
+    const response = await fetch('/api/orders');
+    const orders = await response.json();
+    displayOrders(orders);
+  } catch (error) {
+    document.getElementById('orders-container').innerHTML = 
+      '<p class="error">Error loading orders</p>';
+  }
+}
+
+function displayOrders(orders) {
+  const container = document.getElementById('orders-container');
+  
+  if (!orders || orders.length === 0) {
+    container.innerHTML = `
+      <div class="empty-orders">
+        <p>You have no orders yet</p>
+        <a href="/" class="btn btn-primary">Start Shopping</a>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = orders.map(order => `
+    <div class="order-card">
+      <div class="order-header">
+        <div class="order-info">
+          <h3>Order #${order._id.toString().substring(0, 8)}</h3>
+          <p class="order-date">Date: ${new Date(order.orderDate).toLocaleDateString()}</p>
+        </div>
+        <div class="order-status">
+          <span class="status-badge status-${order.status.toLowerCase().replace(/\s+/g, '-')}">
+            ${order.status}
+          </span>
+        </div>
+      </div>
+      
+      <div class="order-items">
+        ${order.items.map(item => `
+          <div class="order-item">
+            <div class="item-info">
+              <h4>${item.name}</h4>
+              <p>Quantity: ${item.quantity}</p>
+            </div>
+            <p class="item-price">₹${item.priceAtTimeOfOrder.toFixed(2)}</p>
+          </div>
+        `).join('')}
+      </div>
+      
+      <div class="order-footer">
+        <div class="order-address">
+          <strong>Shipping Address:</strong>
+          <p>${order.shippingAddress.street}, ${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.zipCode}</p>
+          <p><strong>Phone:</strong> ${order.customer && order.customer.phoneNumber ? order.customer.phoneNumber : 'N/A'}</p>
+        </div>
+        <div class="order-total">
+          <strong>Total Amount:</strong>
+          <span>₹${order.totalAmount.toFixed(2)}</span>
+        </div>
+        <div class="order-payment">
+          <strong>Payment Method:</strong>
+          <span>${order.paymentMethod}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+loadOrders();
+</script>
+
+<style>
+.orders-page {
+  padding: 2rem 0;
+}
+
+.orders-page h1 {
+  margin-bottom: 2rem;
+}
+
+.empty-orders {
+  text-align: center;
+  padding: 3rem;
+  background: #2a2a2a;
+  border: 1px solid #404040;
+  border-radius: 12px;
+}
+
+.empty-orders p {
+  font-size: 1.2rem;
+  margin-bottom: 1rem;
+  color: #6c757d;
+}
+
+.order-card {
+  background: #2a2a2a;
+  border: 1px solid #404040;
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.order-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #404040;
+}
+
+.order-info h3 {
+  margin: 0 0 0.5rem 0;
+  color: #ffd700;
+}
+
+.order-date {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+
+.order-items {
+  margin-bottom: 1rem;
+}
+
+.order-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #404040;
+}
+
+.order-item:last-child {
+  border-bottom: none;
+}
+
+.item-info h4 {
+  margin: 0 0 0.25rem 0;
+  color: #e0e0e0;
+}
+
+.item-info p {
+  margin: 0;
+  color: #a0a0a0;
+  font-size: 0.9rem;
+}
+
+.item-price {
+  font-weight: 600;
+  color: #ffd700;
+  margin: 0;
+}
+
+.order-footer {
+  padding-top: 1rem;
+  border-top: 2px solid #404040;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1rem;
+}
+
+.order-footer strong {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #a0a0a0;
+  font-size: 0.9rem;
+}
+
+.order-address p {
+  margin: 0;
+  color: #c0c0c0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.order-total span {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffd700;
+}
+
+.order-payment span {
+  color: #e0e0e0;
+}
+
+.loading {
+  text-align: center;
+  padding: 2rem;
+  color: #a0a0a0;
+}
+
+.error {
+  text-align: center;
+  padding: 2rem;
+  color: #ff6b6b;
+}
+
+@media (max-width: 768px) {
+  .order-footer {
+    grid-template-columns: 1fr;
+  }
+  
+  .order-header {
+    flex-direction: column;
+    basis-items: flex-start;
+  }
+  
+  .order-status {
+    margin-top: 0.5rem;
+  }
+}
+</style>
+
+<%- include('../partials/footer') %>
+

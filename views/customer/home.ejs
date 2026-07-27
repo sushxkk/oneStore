@@ -1,0 +1,132 @@
+<%- include('../partials/header') %>
+
+<div class="products-page">
+  <h1>Our Products</h1>
+
+  <div class="filters">
+    <div class="filter-group">
+      <label for="category">Category:</label>
+      <select id="category" onchange="filterProducts()">
+        <option value="all">All Categories</option>
+      </select>
+    </div>
+
+    <div class="filter-group">
+      <input type="text" id="search" placeholder="Search products..." onkeyup="searchProducts()">
+    </div>
+  </div>
+
+  <div id="products-container" class="products-grid">
+    <p class="loading">Loading products...</p>
+  </div>
+</div>
+
+<script>
+let allProducts = [];
+let categories = new Set();
+
+async function loadProducts() {
+  try {
+    const response = await fetch('/api/products');
+    allProducts = await response.json();
+    
+    allProducts.forEach(p => categories.add(p.category));
+    populateCategoryFilter();
+    displayProducts(allProducts);
+  } catch (error) {
+    document.getElementById('products-container').innerHTML = 
+      '<p class="error">Error loading products</p>';
+  }
+}
+
+function populateCategoryFilter() {
+  const categorySelect = document.getElementById('category');
+  categories.forEach(cat => {
+    const option = document.createElement('option');
+    option.value = cat;
+    option.textContent = cat;
+    categorySelect.appendChild(option);
+  });
+}
+
+function displayProducts(products) {
+  const container = document.getElementById('products-container');
+  
+  if (products.length === 0) {
+    container.innerHTML = '<p class="no-products">No products found</p>';
+    return;
+  }
+
+  container.innerHTML = products.map(product => `
+    <div class="product-card">
+      <img src="${product.imageURL}" alt="${product.name}">
+      <div class="product-info">
+        <h3>${product.name}</h3>
+        <p class="category">${product.category}</p>
+        <p class="description">${product.description.substring(0, 100)}...</p>
+        <p class="price">₹${product.price.toFixed(2)}</p>
+        <p class="stock ${product.stockQuantity === 0 ? 'out-of-stock' : ''}">
+          ${product.stockQuantity === 0 ? 'Out of Stock' : `In Stock: ${product.stockQuantity}`}
+        </p>
+        ${product.stockQuantity > 0 && isAuthenticated ? `
+          <button onclick="addToCart('${product._id}')" class="btn btn-primary">Add to Cart</button>
+        ` : product.stockQuantity === 0 ? `
+          <button class="btn btn-disabled" disabled>Out of Stock</button>
+        ` : `
+          <a href="/auth/login" class="btn btn-secondary">Login to Purchase</a>
+        `}
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterProducts() {
+  const category = document.getElementById('category').value;
+  const searchTerm = document.getElementById('search').value.toLowerCase();
+  
+  let filtered = allProducts;
+  
+  if (category !== 'all') {
+    filtered = filtered.filter(p => p.category === category);
+  }
+  
+  if (searchTerm) {
+    filtered = filtered.filter(p => 
+      p.name.toLowerCase().includes(searchTerm) || 
+      p.description.toLowerCase().includes(searchTerm)
+    );
+  }
+  
+  displayProducts(filtered);
+}
+
+function searchProducts() {
+  filterProducts();
+}
+
+async function addToCart(productId) {
+  try {
+    const response = await fetch('/api/cart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId, quantity: 1 })
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok) {
+      showNotification('Product added to cart!', 'success');
+      loadProducts();
+    } else {
+      showNotification(data.error || 'Failed to add to cart', 'error');
+    }
+  } catch (error) {
+    showNotification('Error adding to cart', 'error');
+  }
+}
+
+const isAuthenticated = <%= isAuthenticated ? 'true' : 'false' %>;
+loadProducts();
+</script>
+
+<%- include('../partials/footer') %>

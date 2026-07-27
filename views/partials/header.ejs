@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> - OneStore</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <div class="nav-brand">
+        <a href="/">OneStore</a>
+      </div>
+      <ul class="nav-menu">
+        <% if (isAuthenticated) { %>
+          <% if (currentUser.role === 'customer') { %>
+            <li><a href="/">Products</a></li>
+            <li><a href="/cart">Cart</a></li>
+            <li><a href="/orders">My Orders</a></li>
+            <li><a href="/account">Account</a></li>
+          <% } %>
+          <% if (currentUser.role === 'admin' || currentUser.role === 'owner') { %>
+            <li><a href="/api/admin/dashboard">Products</a></li>
+            <li><a href="/api/admin/orders-view">Orders</a></li>
+          <% } %>
+          <% if (currentUser.role === 'owner') { %>
+            <li><a href="/api/owner/admins-view">Admins</a></li>
+            <li><a href="/api/owner/customers-view">Customers</a></li>
+            <li><a href="/api/owner/drivers-view">Drivers</a></li>
+          <% } %>
+          <li class="user-info">
+            <span>Hello, <%= currentUser.username %></span>
+            <a href="/auth/logout" class="btn btn-sm">Logout</a>
+          </li>
+        <% } else { %>
+          <li><a href="/auth/login">Login</a></li>
+          <li><a href="/auth/register">Register</a></li>
+        <% } %>
+      </ul>
+    </div>
+  </nav>
+  <main class="container">

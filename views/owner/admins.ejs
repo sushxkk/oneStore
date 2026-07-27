@@ -1,0 +1,148 @@
+<%- include('../partials/header') %>
+
+<div class="admin-page">
+  <h1>Admin Management</h1>
+  
+  <button onclick="showAddAdminForm()" class="btn btn-primary mb-3">Add New Admin</button>
+  
+  <div id="admin-form" class="modal" style="display: none;">
+    <div class="modal-content">
+      <span class="close" onclick="closeAdminForm()">&times;</span>
+      <h2>Add Admin</h2>
+      <form id="adminForm" onsubmit="handleAdminSubmit(event)">
+        <div class="form-group">
+          <label for="username">Username *</label>
+          <input type="text" id="username" required minlength="3">
+        </div>
+        
+        <div class="form-group">
+          <label for="email">Email *</label>
+          <input type="email" id="email" required>
+        </div>
+        
+        <div class="form-group">
+          <label for="password">Password *</label>
+          <input type="password" id="password" required minlength="6">
+        </div>
+        
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Create Admin</button>
+          <button type="button" onclick="closeAdminForm()" class="btn btn-secondary">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <div id="admins-list">
+    <p class="loading">Loading admins...</p>
+  </div>
+</div>
+
+<script>
+async function loadAdmins() {
+  try {
+    const response = await fetch('/api/owner/admins');
+    const admins = await response.json();
+    displayAdmins(admins);
+  } catch (error) {
+    document.getElementById('admins-list').innerHTML = 
+      '<p class="error">Error loading admins</p>';
+  }
+}
+
+function displayAdmins(admins) {
+  const container = document.getElementById('admins-list');
+  
+  if (admins.length === 0) {
+    container.innerHTML = '<p>No admins found</p>';
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Created At</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${admins.map(admin => `
+          <tr>
+            <td>${admin.username}</td>
+            <td>${admin.email}</td>
+            <td>${new Date(admin.createdAt).toLocaleDateString()}</td>
+            <td>
+              <button onclick="deleteAdmin('${admin._id}', '${admin.username}')" class="btn btn-sm btn-danger">Remove</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function showAddAdminForm() {
+  document.getElementById('adminForm').reset();
+  document.getElementById('admin-form').style.display = 'block';
+}
+
+function closeAdminForm() {
+  document.getElementById('admin-form').style.display = 'none';
+}
+
+async function handleAdminSubmit(event) {
+  event.preventDefault();
+  
+  const adminData = {
+    username: document.getElementById('username').value,
+    email: document.getElementById('email').value,
+    password: document.getElementById('password').value
+  };
+  
+  try {
+    const response = await fetch('/api/owner/admins', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(adminData)
+    });
+    
+    if (response.ok) {
+      showNotification('Admin created successfully!', 'success');
+      closeAdminForm();
+      loadAdmins();
+    } else {
+      const data = await response.json();
+      showNotification(data.error || 'Failed to create admin', 'error');
+    }
+  } catch (error) {
+    showNotification('Error creating admin', 'error');
+  }
+}
+
+async function deleteAdmin(adminId, username) {
+  const confirmed = await showConfirm(`Are you sure you want to remove admin "${username}"?`);
+  if (!confirmed) return;
+  
+  try {
+    const response = await fetch(`/api/owner/admins/${adminId}`, {
+      method: 'DELETE'
+    });
+    
+    if (response.ok) {
+      showNotification('Admin removed successfully!', 'success');
+      loadAdmins();
+    } else {
+      showNotification('Failed to remove admin', 'error');
+    }
+  } catch (error) {
+    showNotification('Error removing admin', 'error');
+  }
+}
+
+loadAdmins();
+</script>
+
+<%- include('../partials/footer') %>

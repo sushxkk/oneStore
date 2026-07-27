@@ -1,0 +1,135 @@
+<%- include('../partials/header') %>
+
+<div class="admin-page">
+  <h1>Order Management</h1>
+  
+  <div class="filters mb-3">
+    <label for="statusFilter">Filter by Status:</label>
+    <select id="statusFilter" onchange="loadOrders()" class="form-control">
+      <option value="all">All Orders</option>
+      <option value="placed">Placed</option>
+      <option value="processing">Processing</option>
+      <option value="shipped">Shipped</option>
+      <option value="out for delivery">Out for Delivery</option>
+      <option value="delivered">Delivered</option>
+      <option value="cancelled">Cancelled</option>
+    </select>
+  </div>
+  
+  <div id="orders-list">
+    <p class="loading">Loading orders...</p>
+  </div>
+</div>
+
+<script>
+async function loadOrders() {
+  const status = document.getElementById('statusFilter').value;
+  const url = status === 'all' ? '/api/admin/orders' : `/api/admin/orders?status=${status}`;
+  
+  try {
+    const response = await fetch(url);
+    const orders = await response.json();
+    displayOrders(orders);
+  } catch (error) {
+    document.getElementById('orders-list').innerHTML = 
+      '<p class="error">Error loading orders</p>';
+  }
+}
+
+function displayOrders(orders) {
+  const container = document.getElementById('orders-list');
+  
+  if (orders.length === 0) {
+    container.innerHTML = '<p>No orders found</p>';
+    return;
+  }
+
+  container.innerHTML = orders.map(order => `
+    <div class="order-card admin-order">
+      <div class="order-header">
+        <div>
+          <h3>Order #${order._id.substring(0, 8)}</h3>
+          <p>Customer: ${order.customer.username} (${order.customer.email})</p>
+          <p class="order-date">${new Date(order.orderDate).toLocaleDateString()}</p>
+        </div>
+        <div>
+          <span class="status-badge status-${order.status.replace(/\s+/g, '-')}">
+            ${order.status.toUpperCase()}
+          </span>
+        </div>
+      </div>
+      
+      <div class="order-details">
+        <div class="order-items">
+          <h4>Items:</h4>
+          ${order.items.map(item => `
+            <div class="order-item">
+              <span>${item.name}</span>
+              <span>Qty: ${item.quantity}</span>
+              <span>₹${item.priceAtTimeOfOrder.toFixed(2)}</span>
+              <span>Total: ₹${(item.quantity * item.priceAtTimeOfOrder).toFixed(2)}</span>
+            </div>
+          `).join('')}
+        </div>
+        
+        <div class="shipping-address">
+          <h4>Shipping Address:</h4>
+          <p>${order.shippingAddress.street}</p>
+          <p>${order.shippingAddress.city}, ${order.shippingAddress.state} ${order.shippingAddress.zipCode}</p>
+          <p>${order.shippingAddress.country || 'India'}</p>
+          <p><strong>Phone:</strong> ${order.customer.phoneNumber || 'N/A'}</p>
+        </div>
+      </div>
+      
+      <div class="order-footer">
+        <p><strong>Total Amount: ₹${order.totalAmount.toFixed(2)}</strong></p>
+        <p>Payment: ${order.paymentMethod}</p>
+      </div>
+      
+      <div class="order-actions">
+        <label for="status-${order._id}">Update Status:</label>
+        <select id="status-${order._id}" class="form-control" onchange="updateOrderStatus('${order._id}', this.value)">
+          <option value="placed" ${order.status === 'placed' ? 'selected' : ''}>Placed</option>
+          <option value="processing" ${order.status === 'processing' ? 'selected' : ''}>Processing</option>
+          <option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>Shipped</option>
+          <option value="out for delivery" ${order.status === 'out for delivery' ? 'selected' : ''}>Out for Delivery</option>
+          <option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>Delivered</option>
+          <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
+        </select>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function updateOrderStatus(orderId, newStatus) {
+  const confirmed = await showConfirm(`Update order status to "${newStatus}"?`);
+  if (!confirmed) {
+    loadOrders();
+    return;
+  }
+  
+  try {
+    const response = await fetch(`/api/admin/orders/${orderId}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+    
+    if (response.ok) {
+      showNotification('Order status updated successfully!', 'success');
+      loadOrders();
+    } else {
+      const data = await response.json();
+      showNotification(data.error || 'Failed to update order status', 'error');
+      loadOrders();
+    }
+  } catch (error) {
+    showNotification('Error updating order status', 'error');
+    loadOrders();
+  }
+}
+
+loadOrders();
+</script>
+
+<%- include('../partials/footer') %>

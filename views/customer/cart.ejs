@@ -1,0 +1,235 @@
+<%- include('../partials/header') %>
+
+<div class="cart-page">
+  <h1>Shopping Cart</h1>
+  
+  <div id="cart-container">
+    <p class="loading">Loading cart...</p>
+  </div>
+</div>
+
+<script>
+let cart = [];
+
+async function loadCart() {
+  try {
+    const response = await fetch('/api/cart');
+    cart = await response.json();
+    displayCart();
+  } catch (error) {
+    document.getElementById('cart-container').innerHTML = 
+      '<p class="error">Error loading cart</p>';
+  }
+}
+
+function displayCart() {
+  const container = document.getElementById('cart-container');
+  
+  if (cart.length === 0) {
+    container.innerHTML = `
+      <div class="empty-cart">
+        <p>Your cart is empty</p>
+        <a href="/" class="btn btn-primary">Continue Shopping</a>
+      </div>
+    `;
+    return;
+  }
+
+  const total = cart.reduce((sum, item) => 
+    sum + (item.product.price * item.quantity), 0
+  );
+
+  container.innerHTML = `
+    <div class="cart-items">
+      ${cart.map(item => `
+        <div class="cart-item">
+          <img src="${item.product.imageURL}" alt="${item.product.name}">
+          <div class="item-details">
+            <h3>${item.product.name}</h3>
+            <p class="price">₹${item.product.price.toFixed(2)}</p>
+            <p class="stock">Available: ${item.product.stockQuantity}</p>
+          </div>
+          <div class="item-actions">
+            <div class="quantity-controls">
+              <button onclick="updateQuantity('${item.product._id}', ${item.quantity - 1})" 
+                      ${item.quantity <= 1 ? 'disabled' : ''}>-</button>
+              <input type="number" value="${item.quantity}" min="1" 
+                     max="${item.product.stockQuantity}"
+                     onchange="updateQuantity('${item.product._id}', this.value)">
+              <button onclick="updateQuantity('${item.product._id}', ${item.quantity + 1})"
+                      ${item.quantity >= item.product.stockQuantity ? 'disabled' : ''}>+</button>
+            </div>
+            <p class="item-total">₹${(item.product.price * item.quantity).toFixed(2)}</p>
+            <button onclick="removeFromCart('${item.product._id}')" class="btn btn-danger btn-sm">
+              Remove
+            </button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    
+    <div class="cart-summary">
+      <h2>Order Summary</h2>
+      <div class="summary-row">
+        <span>Subtotal:</span>
+        <span>₹${total.toFixed(2)}</span>
+      </div>
+      <div class="summary-row total">
+        <span>Total:</span>
+        <span>₹${total.toFixed(2)}</span>
+      </div>
+      <div class="payment-options">
+        <h3>Choose Payment Method</h3>
+        <label class="radio">
+          <input type="radio" name="paymentMethod" value="cod" checked>
+          <span><span class="dot"></span> Cash on Delivery</span>
+        </label>
+        <label class="radio">
+          <input type="radio" name="paymentMethod" value="online">
+          <span><span class="dot"></span> Pay Online (Razorpay)</span>
+        </label>
+      </div>
+      <button onclick="placeOrder()" class="btn btn-primary btn-block" id="cod-btn">
+        Place Order
+      </button>
+      <button onclick="startRazorpayCheckout()" class="btn btn-success btn-block" id="pay-online-btn" style="display:none;">
+        Pay Online Securely
+      </button>
+      <a href="/" class="btn btn-secondary btn-block">Continue Shopping</a>
+    </div>
+  `;
+  // Toggle buttons based on selection
+  const radios = container.querySelectorAll('input[name="paymentMethod"]');
+  const codBtn = container.querySelector('#cod-btn');
+  const onlineBtn = container.querySelector('#pay-online-btn');
+  const updateButtons = () => {
+    const selected = Array.from(radios).find(r => r.checked)?.value;
+    if (selected === 'online') {
+      codBtn.style.display = 'none';
+      onlineBtn.style.display = 'inline-block';
+    } else {
+      codBtn.style.display = 'inline-block';
+      onlineBtn.style.display = 'none';
+    }
+  };
+  radios.forEach(r => r.addEventListener('change', updateButtons));
+  updateButtons();
+}
+
+async function updateQuantity(productId, newQuantity) {
+  if (newQuantity < 1) return;
+  
+  try {
+    const response = await fetch(`/api/cart/${productId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quantity: parseInt(newQuantity) })
+    });
+    
+    if (response.ok) {
+      await loadCart();
+    } else {
+      const data = await response.json();
+      showNotification(data.error || 'Failed to update quantity', 'error');
+    }
+  } catch (error) {
+    showNotification('Error updating cart', 'error');
+  }
+}
+
+async function removeFromCart(productId) {
+  const confirmed = await showConfirm('Remove this item from cart?');
+  if (!confirmed) return;
+  
+  try {
+    const response = await fetch(`/api/cart/${productId}`, {
+      method: 'DELETE'
+    });
+    
+    if (response.ok) {
+      await loadCart();
+    }
+  } catch (error) {
+    showNotification('Error removing item', 'error');
+  }
+}
+
+async function placeOrder() {
+  const confirmed = await showConfirm('Place order with Cash on Delivery?');
+  if (!confirmed) return;
+  
+  try {
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    
+    const data = await response.json();
+    
+    if (response.ok) {
+      showNotification('Order placed successfully! Order ID: ' + data.orderId, 'success');
+      setTimeout(() => window.location.href = '/orders', 1500);
+    } else {
+      showNotification(data.error || 'Failed to place order', 'error');
+    }
+  } catch (error) {
+    showNotification('Error placing order', 'error');
+  }
+}
+
+async function startRazorpayCheckout() {
+  try {
+    const keyRes = await fetch('/api/payments/razorpay/key');
+    const { keyId } = await keyRes.json();
+
+    const orderRes = await fetch('/api/payments/razorpay/order', { method: 'POST' });
+    const orderData = await orderRes.json();
+    if (!orderRes.ok) {
+      showNotification(orderData.error || 'Failed to initiate payment', 'error');
+      return;
+    }
+
+    const options = {
+      key: keyId,
+      amount: orderData.amount,
+      currency: orderData.currency,
+      name: 'OneStore',
+      description: 'Order Payment',
+      order_id: orderData.orderId,
+      handler: async function (response) {
+        try {
+          const verifyRes = await fetch('/api/payments/razorpay/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            })
+          });
+          const verifyData = await verifyRes.json();
+          if (verifyRes.ok) {
+            showNotification('Payment successful! Order ID: ' + verifyData.orderId, 'success');
+            setTimeout(() => window.location.href = '/orders', 1200);
+          } else {
+            showNotification(verifyData.error || 'Payment verification failed', 'error');
+          }
+        } catch (err) {
+          showNotification('Error verifying payment', 'error');
+        }
+      },
+      theme: { color: '#3399cc' }
+    };
+
+    const rz = new window.Razorpay(options);
+    rz.open();
+  } catch (error) {
+    showNotification('Error starting payment', 'error');
+  }
+}
+
+loadCart();
+</script>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<%- include('../partials/footer') %>

@@ -1,0 +1,134 @@
+<%- include('../partials/header') %>
+
+<div class="admin-page">
+  <h1>Customer Management</h1>
+  
+  <div id="customers-list">
+    <p class="loading">Loading customers...</p>
+  </div>
+</div>
+
+<script>
+async function loadCustomers() {
+  try {
+    const response = await fetch('/api/owner/customers');
+    const customers = await response.json();
+    displayCustomers(customers);
+  } catch (error) {
+    document.getElementById('customers-list').innerHTML = 
+      '<p class="error">Error loading customers</p>';
+  }
+}
+
+function displayCustomers(customers) {
+  const container = document.getElementById('customers-list');
+  
+  if (customers.length === 0) {
+    container.innerHTML = '<p>No customers found</p>';
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Shipping Address</th>
+          <th>Phone</th>
+          <th>Registered</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${customers.map(customer => `
+          <tr>
+            <td>${customer.username}</td>
+            <td>${customer.email}</td>
+            <td>
+              ${customer.shippingAddress.street}, 
+              ${customer.shippingAddress.city}, 
+              ${customer.shippingAddress.state} 
+              ${customer.shippingAddress.zipCode}
+            </td>
+          <td>${customer.phoneNumber || 'N/A'}</td>
+            <td>${new Date(customer.createdAt).toLocaleDateString()}</td>
+            <td>
+              <button onclick="viewCustomerDetails('${customer._id}')" class="btn btn-sm btn-primary">View Details</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function viewCustomerDetails(customerId) {
+  try {
+    const response = await fetch(`/api/owner/customers/${customerId}`);
+    const data = await response.json();
+    
+    const modalContent = `
+      <div class="modal" id="customer-modal" style="display: block;">
+        <div class="modal-content modal-large">
+          <span class="close" onclick="closeModal()">&times;</span>
+          <h2>Customer Details: ${data.customer.username}</h2>
+          
+          <div class="customer-details">
+            <h3>Contact Information</h3>
+            <p><strong>Email:</strong> ${data.customer.email}</p>
+            <p><strong>Username:</strong> ${data.customer.username}</p>
+            <p><strong>Phone:</strong> ${data.customer.phoneNumber || 'N/A'}</p>
+            
+            <h3>Shipping Address</h3>
+            <p>${data.customer.shippingAddress.street}</p>
+            <p>${data.customer.shippingAddress.city}, ${data.customer.shippingAddress.state} ${data.customer.shippingAddress.zipCode}</p>
+            <p>${data.customer.shippingAddress.country || 'India'}</p>
+            
+            <h3>Order History (${data.orders.length} orders)</h3>
+            ${data.orders.length === 0 ? '<p>No orders yet</p>' : `
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Date</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${data.orders.map(order => `
+                    <tr>
+                      <td>#${order._id.substring(0, 8)}</td>
+                      <td>${new Date(order.orderDate).toLocaleDateString()}</td>
+                      <td>${order.items.length}</td>
+                      <td>₹${order.totalAmount.toFixed(2)}</td>
+                      <td><span class="status-badge status-${order.status.replace(/\s+/g, '-')}">${order.status}</span></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+    
+    document.body.insertAdjacentHTML('beforeend', modalContent);
+  } catch (error) {
+    showNotification('Error loading customer details', 'error');
+  }
+}
+
+function closeModal() {
+  const modal = document.getElementById('customer-modal');
+  if (modal) {
+    modal.remove();
+  }
+}
+
+loadCustomers();
+</script>
+
+<%- include('../partials/footer') %>

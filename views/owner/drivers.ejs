@@ -1,0 +1,94 @@
+<%- include('../partials/header') %>
+
+<div class="owner-page">
+  <h1>Driver Management</h1>
+
+  <div class="create-form">
+    <h3>Add Driver</h3>
+    <form id="create-driver-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Username</label>
+          <input class="form-control" type="text" name="username" placeholder="Driver username" required>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input class="form-control" type="email" name="email" placeholder="name@example.com" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input class="form-control" type="password" name="password" placeholder="Min 6 characters" required>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Create Driver</button>
+      </div>
+    </form>
+  </div>
+
+  <h3>Drivers</h3>
+  <div id="drivers-list"><p class="loading">Loading drivers...</p></div>
+</div>
+
+<script>
+async function loadDrivers() {
+  try {
+    const res = await fetch('/api/owner/drivers');
+    const drivers = await res.json();
+    const el = document.getElementById('drivers-list');
+    el.innerHTML = drivers.map(d => `
+      <div class="user-card">
+        <div>
+          <strong>${d.username}</strong> <span>${d.email}</span>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteDriver('${d._id}')">Remove</button>
+      </div>
+    `).join('') || '<p>No drivers yet.</p>';
+  } catch (e) {
+    document.getElementById('drivers-list').innerHTML = '<p class="error">Failed to load</p>';
+  }
+}
+
+async function deleteDriver(id) {
+  const ok = await showConfirm('Remove this driver?');
+  if (!ok) return;
+  const res = await fetch(`/api/owner/drivers/${id}`, { method: 'DELETE' });
+  const data = await res.json();
+  if (res.ok) {
+    showNotification('Driver removed', 'success');
+    loadDrivers();
+  } else {
+    showNotification(data.error || 'Failed to remove driver', 'error');
+  }
+}
+
+document.getElementById('create-driver-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const payload = {
+    username: form.username.value.trim(),
+    email: form.email.value.trim(),
+    password: form.password.value
+  };
+  const res = await fetch('/api/owner/drivers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showNotification('Driver created', 'success');
+    form.reset();
+    loadDrivers();
+  } else {
+    const msg = data.error || (data.errors && data.errors[0]?.msg) || 'Failed to create driver';
+    showNotification(msg, 'error');
+  }
+});
+
+loadDrivers();
+</script>
+
+<%- include('../partials/footer') %>
+
+

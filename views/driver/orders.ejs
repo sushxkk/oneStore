@@ -1,0 +1,95 @@
+<%- include('../partials/header') %>
+
+<div class="driver-page">
+  <h1>Driver Orders (Shipped & Out for Delivery)</h1>
+  <div id="orders-list"><p class="loading">Loading shipped orders...</p></div>
+</div>
+
+<script>
+async function loadDriverOrders() {
+  try {
+    const res = await fetch('/driver/api/orders');
+    const orders = await res.json();
+    renderOrders(orders);
+  } catch (e) {
+    document.getElementById('orders-list').innerHTML = '<p class="error">Failed to load orders</p>';
+  }
+}
+
+function renderOrders(orders) {
+  const el = document.getElementById('orders-list');
+  if (!orders || orders.length === 0) {
+    el.innerHTML = '<p>No shipped orders right now.</p>';
+    return;
+  }
+  el.innerHTML = orders.map(o => `
+    <div class="order-card driver-order">
+      <div class="order-header">
+        <div>
+          <h3>Order #${o._id.substring(0,8)}</h3>
+          <p>Customer: ${o.customer?.username || ''} (${o.customer?.phoneNumber || 'N/A'})</p>
+          <p class="order-date">${new Date(o.orderDate).toLocaleString()}</p>
+        </div>
+        <div>
+          <span class="status-badge status-${o.status.replace(/\s+/g,'-')}">${o.status.toUpperCase()}</span>
+        </div>
+      </div>
+      <div class="order-details">
+        <div class="order-items">
+          <h4>Items:</h4>
+          ${o.items.map(i => `
+            <div class="order-item">
+              <span>${i.name}</span>
+              <span>Qty: ${i.quantity}</span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="shipping-address">
+          <h4>Shipping:</h4>
+          <p>${o.shippingAddress.street}</p>
+          <p>${o.shippingAddress.city}, ${o.shippingAddress.state} ${o.shippingAddress.zipCode}</p>
+          <p><strong>Payment:</strong> ${o.paymentMethod}</p>
+          <p><strong>Total:</strong> ₹${o.totalAmount.toFixed(2)}</p>
+        </div>
+      </div>
+      <div class="order-actions">
+        <label>Update Status:</label>
+        <select class="form-control driver-status-select" onchange="updateDriverOrderStatus('${o._id}', this.value)">
+          ${o.status === 'shipped' ? '<option value="" disabled selected>Select new status…</option>' : ''}
+          <option value="out for delivery" ${o.status === 'out for delivery' ? 'selected' : ''}>Out for Delivery</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function updateDriverOrderStatus(orderId, status) {
+  const ok = await showConfirm(`Change status to "${status}"?`);
+  if (!ok) return;
+  try {
+    const res = await fetch(`/driver/api/orders/${orderId}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showNotification('Order updated', 'success');
+      // slight delay to ensure the latest status reflects in the subsequent fetch
+      setTimeout(loadDriverOrders, 250);
+    } else {
+      showNotification(data.error || 'Failed to update order', 'error');
+    }
+  } catch (e) {
+    showNotification('Error updating order', 'error');
+  }
+}
+
+loadDriverOrders();
+</script>
+
+<%- include('../partials/footer') %>
+
+
